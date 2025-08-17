@@ -1,0 +1,106 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local OrionLib = loadstring(game:HttpGet('https://raw.githubusercontent.com/jensonhirst/Orion/main/source'))()
+
+-- Создаем новое окно GUI
+local Window = OrionLib:MakeWindow({
+    Name = "Player Highlighter",
+    HidePremium = false,
+    SaveConfig = false,
+    ConfigFolder = "PlayerHighlighter",
+    IntroEnabled = false
+})
+
+-- Вкладка для визуальных эффектов
+local VisualTab = Window:MakeTab({
+    Name = "Visual",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+-- Переменные для состояний
+local highlightAllEnabled = false
+local highlightInstances = {}
+
+-- Функция для добавления Highlight игроку
+local function AddHighlightToPlayer(player)
+    if player == LocalPlayer then return end -- Пропускаем локального игрока
+    
+    if not player.Character then return end
+    
+    -- Удаляем старый Highlight если есть
+    if highlightInstances[player] then
+        highlightInstances[player]:Destroy()
+    end
+    
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "PlayerHighlight"
+    highlight.FillColor = Color3.fromRGB(0, 170, 255) -- Голубой цвет
+    highlight.OutlineColor = Color3.fromRGB(255, 255, 255) -- Белая обводка
+    highlight.Parent = player.Character
+    
+    highlightInstances[player] = highlight
+    
+    -- Обработчик для нового персонажа
+    player.CharacterAdded:Connect(function(character)
+        highlight.Parent = character
+    end)
+end
+
+-- Функция для удаления Highlight у игрока
+local function RemoveHighlightFromPlayer(player)
+    if highlightInstances[player] then
+        highlightInstances[player]:Destroy()
+        highlightInstances[player] = nil
+    end
+end
+
+-- Функция для управления Highlight всех игроков
+local function ManageAllHighlights()
+    for _, player in ipairs(Players:GetPlayers()) do
+        if highlightAllEnabled then
+            AddHighlightToPlayer(player)
+        else
+            RemoveHighlightFromPlayer(player)
+        end
+    end
+end
+
+-- GUI элементы для вкладки Visual
+VisualTab:AddToggle({
+    Name = "Highlight всех игроков",
+    Default = false,
+    Callback = function(Value)
+        highlightAllEnabled = Value
+        ManageAllHighlights()
+        
+        -- Уведомление о состоянии
+        OrionLib:MakeNotification({
+            Name = "Highlight",
+            Content = Value and "Включен для всех игроков" or "Выключен",
+            Time = 3
+        })
+    end    
+})
+
+-- Обработчики событий для новых игроков
+Players.PlayerAdded:Connect(function(player)
+    if highlightAllEnabled then
+        AddHighlightToPlayer(player)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    RemoveHighlightFromPlayer(player)
+end)
+
+-- Применяем Highlight к уже существующим игрокам при запуске
+if highlightAllEnabled then
+    for _, player in ipairs(Players:GetPlayers()) do
+        AddHighlightToPlayer(player)
+    end
+end
+
+OrionLib:Init()
